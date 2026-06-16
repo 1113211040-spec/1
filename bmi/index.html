@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BMI 健康計算機</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen flex flex-col justify-between font-sans">
+
+    <nav class="bg-white shadow-sm px-6 py-4 flex justify-between items-center">
+        <span class="font-bold text-slate-700 text-lg">📊 實用工具系列</span>
+        <a href="../index.html" class="text-sm bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded-lg transition duration-200">
+            ← 返回入口首頁
+        </a>
+    </nav>
+
+    <main class="flex-grow flex items-center justify-center p-4">
+        <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md">
+            <h2 class="text-2xl font-extrabold text-slate-800 text-center mb-6">BMI 健康計算機</h2>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-600 mb-1" for="height">身高 (公分)</label>
+                    <input type="number" id="height" placeholder="請輸入身高，例如：175" 
+                           class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-600 mb-1" for="weight">體重 (公斤)</label>
+                    <input type="number" id="weight" placeholder="請輸入體重，例如：65" 
+                           class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                </div>
+                
+                <button onclick="calculateBMI()" 
+                        class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-4 rounded-xl transition duration-200 shadow-md mt-2">
+                    開始計算
+                </button>
+            </div>
+
+            <div id="result-box" class="hidden mt-8 p-6 rounded-xl border transition duration-300">
+                <div class="text-center">
+                    <p class="text-sm text-slate-500 font-medium">您的 BMI 指數為</p>
+                    <p id="bmi-value" class="text-4xl font-black my-2 text-slate-800">22.5</p>
+                    <span id="bmi-status" class="inline-block text-sm font-bold px-3 py-1 rounded-full mb-3">
+                        體重正常
+                    </span>
+                    <p id="bmi-advice" class="text-sm text-slate-600 mt-2 border-t pt-3 border-dashed border-slate-200">
+                        維持得很好，請繼續保持均衡飲食與運動習慣！
+                    </p>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <footer class="text-center py-4 text-xs text-slate-400 bg-white border-t border-slate-100">
+        BMI 計算公式：$BMI = \frac{\text{體重(kg)}}{\text{身高}(m)^2}$
+    </footer>
+
+    <script>
+        function calculateBMI() {
+            // 1. 抓取欄位數值
+            const heightInput = document.getElementById('height').value;
+            const weightInput = document.getElementById('weight').value;
+            
+            // 2. 防呆機制（驗證輸入）
+            if (!heightInput || !weightInput || heightInput <= 0 || weightInput <= 0) {
+                alert('請輸入正確的身高與體重數值！');
+                return;
+            }
+
+            // 3. 核心邏輯計算 (公式：體重 / 身高公尺平方)
+            const heightInMeters = heightInput / 100;
+            const bmi = (weightInput / (heightInMeters * heightInMeters)).toFixed(1);
+
+            // 4. 抓取 DOM 元素準備更新介面
+            const resultBox = document.getElementById('result-box');
+            const bmiValue = document.getElementById('bmi-value');
+            const bmiStatus = document.getElementById('bmi-status');
+            const bmiAdvice = document.getElementById('bmi-advice');
+
+            // 顯示結果區塊
+            resultBox.classList.remove('hidden');
+            bmiValue.innerText = bmi;
+
+            // 5. 根據衛生福利部標準進行條件判斷與動態 UI 著色
+            if (bmi < 18.5) {
+                // 體重過輕
+                setStatusUI(resultBox, bmiStatus, 'bg-blue-50', 'border-blue-200', 'bg-blue-100', 'text-blue-800', '體重過輕');
+                bmiAdvice.innerText = '飲食要均衡，可以多攝取蛋白質與進行適度肌力訓練喔！';
+            } else if (bmi >= 18.5 && bmi < 24) {
+                // 正常範圍
+                setStatusUI(resultBox, bmiStatus, 'bg-emerald-50', 'border-emerald-200', 'bg-emerald-100', 'text-emerald-800', '體重正常');
+                bmiAdvice.innerText = '非常棒！您的身材非常標準，請繼續保持良好的生活作息。';
+            } else if (bmi >= 24 && bmi < 27) {
+                // 體重過重
+                setStatusUI(resultBox, bmiStatus, 'bg-amber-50', 'border-amber-200', 'bg-amber-100', 'text-amber-800', '體重過重');
+                bmiAdvice.innerText = '稍微有點超標囉，建議減少含糖飲料，並調整飲食結構。';
+            } else {
+                // 肥胖
+                setStatusUI(resultBox, bmiStatus, 'bg-rose-50', 'border-rose-200', 'bg-rose-100', 'text-rose-800', '肥胖警戒');
+                bmiAdvice.innerText = '為了您的健康著想，建議諮詢營養師或規劃規律的減重運動計畫。';
+            }
+        }
+
+        // 輔助函式：用來快速切換 Tailwind 樣式顏色
+        function setStatusUI(box, badge, boxBg, boxBorder, badgeBg, badgeText, text) {
+            // 清除之前的舊顏色樣式
+            box.className = "mt-8 p-6 rounded-xl border transition duration-300 " + boxBg + " " + boxBorder;
+            badge.className = "inline-block text-sm font-bold px-3 py-1 rounded-full mb-3 " + badgeBg + " " + badgeText;
+            badge.innerText = text;
+        }
+    </script>
+</body>
+</html>

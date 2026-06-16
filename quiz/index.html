@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>網頁前端知識互動測驗</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen flex flex-col justify-between font-sans">
+
+    <nav class="bg-white shadow-sm px-6 py-4 flex justify-between items-center">
+        <span class="font-bold text-slate-700 text-lg">📝 數位學習系列</span>
+        <a href="../index.html" class="text-sm bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded-lg transition duration-200">
+            ← 返回入口首頁
+        </a>
+    </nav>
+
+    <main class="flex-grow flex items-center justify-center p-4">
+        <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-xl transition-all duration-300">
+            
+            <div id="quiz-box">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs font-bold text-indigo-600 tracking-wide uppercase">
+                        Question <span id="current-num">1</span> of <span id="total-num">3</span>
+                    </span>
+                    <span id="score-badge" class="text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full font-medium">
+                        目前得分: 0
+                    </span>
+                </div>
+                <div class="w-full bg-slate-100 rounded-full h-2 mb-6 overflow-hidden">
+                    <div id="progress-bar" class="bg-indigo-500 h-2 transition-all duration-300" style="width: 33%"></div>
+                </div>
+
+                <h2 id="question-text" class="text-xl font-bold text-slate-800 mb-6">
+                    載入中...
+                </h2>
+
+                <div id="options-container" class="space-y-3">
+                    </div>
+
+                <div id="feedback-box" class="hidden mt-6 p-4 rounded-xl border transition-all duration-200">
+                    <p id="feedback-result" class="font-bold text-base mb-1"></p>
+                    <p id="feedback-explain" class="text-sm text-slate-600"></p>
+                    <button onclick="nextQuestion()" 
+                            class="mt-4 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold py-2 px-5 rounded-lg transition duration-200 float-right">
+                        下一題 →
+                    </button>
+                    <div class="clear-both"></div>
+                </div>
+            </div>
+
+            <div id="result-box" class="hidden text-center py-6">
+                <div class="text-5xl mb-4">🏆</div>
+                <h2 class="text-2xl font-black text-slate-800 mb-2">測驗完成！</h2>
+                <p class="text-slate-500 text-sm mb-6">來看看你的前端知識含金量</p>
+                
+                <div class="bg-slate-50 rounded-2xl p-6 max-w-sm mx-auto mb-8 border border-slate-100">
+                    <p class="text-sm text-slate-500 font-medium">最終得分</p>
+                    <p id="final-score" class="text-5xl font-black text-indigo-600 my-2">0</p>
+                    <p id="score-evaluation" class="text-sm font-bold text-slate-700 border-t pt-3 mt-3 border-dashed border-slate-200">
+                        評價評語載入中...
+                    </p>
+                </div>
+
+                <button onclick="restartQuiz()" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-8 rounded-xl transition duration-200 shadow-md">
+                    重新挑戰
+                </button>
+            </div>
+
+        </div>
+    </main>
+
+    <footer class="text-center py-4 text-xs text-slate-400 bg-white border-t border-slate-100">
+        功能指標：即時狀態回饋與動態進度條系統
+    </footer>
+
+    <script>
+        // 1. 定義題庫資料結構（陣列包物件，利於擴充）
+        const quizData = [
+            {
+                question: "在 HTML5 中，哪一個標籤適合用來定義網頁的「獨立主要內容文章」？",
+                options: ["<section>", "<article>", "<div>", "<aside>"],
+                answer: 1, // 對應 options 的索引值，1 代表 <article>
+                explain: "<article> 標籤設計用於代表文件中獨立、完整、可被外部引用的區塊內容，如部落格文章或新聞。"
+            },
+            {
+                question: "下列關於 CSS 彈性佈局 (Flexbox) 的敘述，何者「錯誤」？",
+                options: [
+                    "justify-content 用於控制主軸對齊", 
+                    "align-items 用於控制副軸對齊", 
+                    "flex-direction 預設值為 column", 
+                    "display: flex 必須寫在父元素上"
+                ],
+                answer: 2, // 預設值是 row
+                explain: "flex-direction 的預設值是 row（橫向排列），而非 column（縱向排列）。"
+            },
+            {
+                question: "在 JavaScript 中，若想將 JSON 字串轉換為 JavaScript 物件，應該使用哪一個方法？",
+                options: ["JSON.stringify()", "JSON.parse()", "Object.parse()", "JSON.toObject()"],
+                answer: 1,
+                explain: "JSON.parse() 用於將 JSON 字串轉回物件；JSON.stringify() 則是將物件轉為 JSON 字串。"
+            }
+        ];
+
+        let currentQuestionIndex = 0; // 當前題號
+        let score = 0;                // 當前得分
+        let isAnswered = false;       // 狀態鎖：防止單題重複點擊選項
+
+        const quizBox = document.getElementById('quiz-box');
+        const resultBox = document.getElementById('result-box');
+        const questionText = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        const feedbackBox = document.getElementById('feedback-box');
+
+        // 2. 初始化測驗
+        function loadQuestion() {
+            isAnswered = false;
+            feedbackBox.classList.add('hidden'); // 隱藏上一題的解析框
+            
+            const currentQuiz = quizData[currentQuestionIndex];
+            
+            // 更新進度與分數面板
+            document.getElementById('current-num').innerText = currentQuestionIndex + 1;
+            document.getElementById('total-num').innerText = quizData.length;
+            document.getElementById('score-badge').innerText = `目前得分: ${score}`;
+            
+            // 更新進度條長度
+            const progressPercent = ((currentQuestionIndex + 1) / quizData.length) * 100;
+            document.getElementById('progress-bar').style.width = `${progressPercent}%`;
+
+            // 渲染題目
+            questionText.innerText = currentQuiz.question;
+
+            // 渲染選項
+            optionsContainer.innerHTML = '';
+            currentQuiz.options.forEach((option, index) => {
+                const button = document.createElement('button');
+                button.innerText = option;
+                button.className = "w-full text-left px-5 py-3 border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-400 font-medium transition duration-150 focus:outline-none";
+                button.onclick = () => selectOption(index, button);
+                optionsContainer.appendChild(button);
+            });
+        }
+
+        // 3. 玩家點選選項
+        function selectOption(selectedIndex, selectedButton) {
+            if (isAnswered) return; // 如果這題答過了，就不重複執行
+            isAnswered = true;
+
+            const currentQuiz = quizData[currentQuestionIndex];
+            const allButtons = optionsContainer.getElementsByTagName('button');
+            const feedbackResult = document.getElementById('feedback-result');
+            const feedbackExplain = document.getElementById('feedback-explain');
+
+            // 禁用所有按鈕，維持畫面狀態
+            for (let btn of allButtons) {
+                btn.disabled = true;
+            }
+
+            // 比對答案
+            if (selectedIndex === currentQuiz.answer) {
+                // 答對了
+                score += Math.round(100 / quizData.length); // 動態分配每題分數
+                selectedButton.className = "w-full text-left px-5 py-3 bg-emerald-50 border-2 border-emerald-500 text-emerald-800 rounded-xl font-bold transition duration-150";
+                
+                feedbackBox.className = "mt-6 p-4 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-900";
+                feedbackResult.innerText = "🎯 答對了！太厲害了！";
+            } else {
+                // 答錯了
+                selectedButton.className = "w-full text-left px-5 py-3 bg-rose-50 border-2 border-rose-500 text-rose-800 rounded-xl font-bold transition duration-150";
+                // 把正確答案的按鈕框出來提示
+                allButtons[currentQuiz.answer].className = "w-full text-left px-5 py-3 bg-emerald-50 border-2 border-emerald-500 text-emerald-800 rounded-xl font-bold transition duration-150";
+                
+                feedbackBox.className = "mt-6 p-4 rounded-xl border bg-rose-50 border-rose-200 text-rose-900";
+                feedbackResult.innerText = "❌ 答錯囉！再接再厲！";
+            }
+
+            // 帶入解析文字並顯示
+            feedbackExplain.innerText = currentQuiz.explain;
+            feedbackBox.classList.remove('hidden');
+        }
+
+        // 4. 切換下一題或結束
+        function nextQuestion() {
+            currentQuestionIndex++;
+            
+            if (currentQuestionIndex < quizData.length) {
+                loadQuestion();
+            } else {
+                // 超過總題數，顯示成績單
+                quizBox.classList.add('hidden');
+                resultBox.classList.remove('hidden');
+                
+                // 防呆：滿分微調成 100 分
+                if(score > 100 || currentQuestionIndex === quizData.length && score >= 99) score = 100;
+                document.getElementById('final-score').innerText = score;
+
+                // 根據分數給予動態評語
+                const evaluation = document.getElementById('score-evaluation');
+                if (score === 100) {
+                    evaluation.innerText = "完美大師！你已經徹底精通前端核心觀念！";
+                    evaluation.className = "text-sm font-bold text-emerald-600 border-t pt-3 mt-3 border-dashed border-slate-200";
+                } else if (score >= 60) {
+                    evaluation.innerText = "表現不錯！具備紮實的前端基礎。";
+                    evaluation.className = "text-sm font-bold text-indigo-600 border-t pt-3 mt-3 border-dashed border-slate-200";
+                } else {
+                    evaluation.innerText = "還有進步空間，多複習講義一定能及格的！";
+                    evaluation.className = "text-sm font-bold text-rose-500 border-t pt-3 mt-3 border-dashed border-slate-200";
+                }
+            }
+        }
+
+        // 5. 重新測驗
+        function restartQuiz() {
+            currentQuestionIndex = 0;
+            score = 0;
+            resultBox.classList.add('hidden');
+            quizBox.classList.remove('hidden');
+            loadQuestion();
+        }
+
+        // 網頁載入時自動開始第一題
+        window.onload = loadQuestion;
+    </script>
+</body>
+</html>

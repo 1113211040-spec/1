@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>魔法記憶翻牌</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* CSS 3D 翻牌核心特效 */
+        .card-container {
+            perspective: 1000px;
+        }
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+        /* 當加上 flipped 類別時翻轉 180 度 */
+        .card-container.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 0.75rem;
+        }
+        /* 正面（卡牌背面隱藏圖案） */
+        .card-front {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        /* 背面（顯示實際圖案，預先旋轉 180 度） */
+        .card-back {
+            background-color: #ffffff;
+            transform: rotateY(180deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #e2e8f0;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen flex flex-col justify-between font-sans selection:bg-indigo-200">
+
+    <nav class="bg-white shadow-sm px-6 py-4 flex justify-between items-center">
+        <span class="font-bold text-slate-700 text-lg">🎮 互動遊戲系列</span>
+        <a href="../index.html" class="text-sm bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded-lg transition duration-200">
+            ← 返回入口首頁
+        </a>
+    </nav>
+
+    <main class="flex-grow container mx-auto max-w-xl px-4 py-8 flex flex-col items-center justify-center">
+        
+        <div class="w-full bg-white rounded-2xl shadow-md p-4 mb-6 flex justify-between items-center px-6">
+            <div>
+                <span class="text-slate-500 text-sm">配對進度：</span>
+                <span id="matches" class="text-xl font-bold text-indigo-600">0</span> <span class="text-slate-400">/ 6 對</span>
+            </div>
+            <div>
+                <span class="text-slate-500 text-sm">翻牌次數：</span>
+                <span id="clicks" class="text-xl font-bold text-slate-700">0</span>
+            </div>
+            <button onclick="resetGame()" class="bg-indigo-500 hover:bg-indigo-600 text-white text-sm font-semibold px-4 py-2 rounded-xl transition duration-200 shadow-sm">
+                重新洗牌
+            </button>
+        </div>
+
+        <div id="game-board" class="grid grid-cols-4 gap-3 w-full aspect-[4/3] max-h-[60vh]">
+            </div>
+
+        <div id="win-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+            <div class="bg-white p-8 rounded-2xl shadow-2xl max-w-sm w-full text-center scale-95 transition-all duration-300">
+                <div class="text-5xl mb-4">🎉</div>
+                <h3 class="text-2xl font-black text-slate-800 mb-2">恭喜通關！</h3>
+                <p class="text-slate-600 text-sm mb-6">
+                    你總共花了 <span id="final-clicks" class="font-bold text-indigo-600">0</span> 次翻牌嘗試成功配對所有卡片！
+                </p>
+                <button onclick="resetGame()" class="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 rounded-xl transition duration-200">
+                    再玩一次
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="text-center py-4 text-xs text-slate-400 bg-white border-t border-slate-100">
+        技術亮點：CSS 3D Transform & Matrix State Control
+    </footer>
+
+    <script>
+        // 1. 定義卡牌圖案陣列（6種水果，每種2張，共12張）
+        const cardIcons = ['🍎', '🍌', '🍇', '🍉', '🍒', '🍓', '🍎', '🍌', '🍇', '🍉', '🍒', '🍓'];
+        
+        let flippedCards = []; // 紀錄當前翻開的卡牌物件
+        let matchedCount = 0;  // 成功配對的對數
+        let clickCount = 0;    // 翻牌次數
+        let isLockBoard = false; // 鎖定防呆：當在比對兩張牌時，禁止玩家點擊第三張
+
+        const gameBoard = document.getElementById('game-board');
+        const winModal = document.getElementById('win-modal');
+
+        // 2. 初始化/重置遊戲
+        function resetGame() {
+            // 隱藏贏球彈窗並重置計數
+            winModal.classList.add('hidden');
+            flippedCards = [];
+            matchedCount = 0;
+            clickCount = 0;
+            isLockBoard = false;
+            
+            document.getElementById('matches').innerText = '0';
+            document.getElementById('clicks').innerText = '0';
+
+            // 洗牌（費雪-耶茲洗牌演算法 Fisher-Yates Shuffle）
+            const shuffledIcons = [...cardIcons];
+            for (let i = shuffledIcons.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffledIcons[i], shuffledIcons[j]] = [shuffledIcons[j], shuffledIcons[i]];
+            }
+
+            // 清空舊畫板，重新動態渲染 DOM
+            gameBoard.innerHTML = '';
+            shuffledIcons.forEach((icon, index) => {
+                const card = document.createElement('div');
+                card.classList.add('card-container', 'cursor-pointer');
+                card.dataset.icon = icon; // 綁定自訂屬性以便後續比對
+                card.dataset.index = index;
+
+                card.innerHTML = `
+                    <div class="card-inner w-full h-full">
+                        <div class="card-front text-white text-xl font-bold">?</div>
+                        <div class="card-back text-3xl md:text-4xl">${icon}</div>
+                    </div>
+                `;
+
+                // 綁定點擊事件
+                card.addEventListener('click', flipCard);
+                gameBoard.appendChild(card);
+            });
+        }
+
+        // 3. 翻牌動作
+        function flipCard() {
+            // 防呆機制：如果板子被鎖定、點到已經配對成功的牌、或重覆點擊同一張牌，則無效
+            if (isLockBoard) return;
+            if (this.classList.contains('flipped')) return;
+
+            // 加上 flipped 類別觸發 CSS 翻轉動畫
+            this.classList.add('flipped');
+            flippedCards.push(this);
+
+            // 更新點擊次數
+            clickCount++;
+            document.getElementById('clicks').innerText = clickCount;
+
+            // 當翻開兩張牌時，進行配對檢查
+            if (flippedCards.length === 2) {
+                checkMatch();
+            }
+        }
+
+        // 4. 比對邏輯
+        function checkMatch() {
+            const [card1, card2] = flippedCards;
+            
+            // 透過 dataset 檢查圖案是否相同
+            if (card1.dataset.icon === card2.dataset.icon) {
+                // 配對成功：清空暫存陣列，並增加成功次數
+                flippedCards = [];
+                matchedCount++;
+                document.getElementById('matches').innerText = matchedCount;
+
+                // 檢查是否全數配對完成
+                if (matchedCount === 6) {
+                    setTimeout(() => {
+                        document.getElementById('final-clicks').innerText = clickCount;
+                        winModal.classList.remove('hidden');
+                    }, 500);
+                }
+            } else {
+                // 配對失敗：鎖定看板，並在 1 秒後自動翻回去
+                isLockBoard = true;
+                setTimeout(() => {
+                    card1.classList.remove('flipped');
+                    card2.classList.remove('flipped');
+                    flippedCards = [];
+                    isLockBoard = false; // 解除鎖定
+                }, 1000);
+            }
+        }
+
+        // 網頁載入時自動開局
+        window.onload = resetGame;
+    </script>
+</body>
+</html>
